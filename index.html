@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Happy Birthday Trâm!</title>
+  <style>
+    :root{
+      --bg1: #ffffff;
+      --bg2: #f7fbff;
+      --accent: #ffd6e0;
+      --text: #2b2b3d;
+    }
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg1),var(--bg2));font-family:Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial; color:var(--text);}
+    .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;}
+    .card{width:100%;max-width:920px;border-radius:20px;padding:28px;box-shadow:0 18px 40px rgba(30,40,80,0.08);background:linear-gradient(180deg, rgba(255,255,255,0.9), rgba(250,250,255,0.85));position:relative;overflow:hidden;}
+    h1{font-size:clamp(26px,5vw,56px);margin:0 0 6px;letter-spacing:1px}
+    p.lead{margin:0 0 18px;font-size:18px;line-height:1.45}
+    .controls{margin-top:12px}
+    button{background:#ffd6e0;border:0;padding:10px 14px;border-radius:12px;font-weight:600;cursor:pointer;box-shadow:0 6px 18px rgba(255,166,190,0.2)}
+    .footer{font-size:13px;color:rgba(0,0,0,0.45);position:absolute;left:18px;bottom:12px}
+    .fromline{position:absolute;right:18px;bottom:12px;font-size:14px;color:#b24b7b;font-weight:600}
+    /* confetti (canvas fills) */
+    canvas{position:absolute;inset:0;pointer-events:none;z-index:1}
+    .content{position:relative;z-index:2;text-align:center;padding:36px;}
+    .wish{font-size:18px;background:linear-gradient(90deg,#6b8cff, #ff6b81);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:700;margin:10px 0}
+    /* small responsive */
+    @media (max-width:520px){ .card{padding:18px} h1{font-size:28px} .wish{font-size:16px} }
+  </style>
+</head>
+<body>
+  <canvas id="confetti"></canvas>
+  <div class="wrap">
+    <div class="card">
+      <div class="content">
+        <h1>🎉 Happy Birthday, Trâm!</h1>
+        <div class="wish">Chúc bạn một năm tràn đầy may mắn — luôn tự tin, đạt thành tích tốt trong học tập, luôn vui vẻ và hạnh phúc, ngày càng xinh đẹp.</div>
+        <p class="lead">Mở link là thấy luôn — có hiệu ứng dễ thương & nhạc lofi nhẹ. Nhấn "Phát nhạc" để bật âm thanh (trên một số trình duyệt bạn cần cho phép âm thanh).</p>
+        <div class="controls">
+          <button id="play">Phát nhạc lofi</button>
+          <button id="stop" style="margin-left:10px;background:#cfe9ff">Dừng nhạc</button>
+        </div>
+      </div>
+
+      <div class="footer">Mở link là thấy ngay — được tạo bởi ChatGPT</div>
+      <div class="fromline">Từ Đạt gửi tặng Trâm 💌</div>
+    </div>
+  </div>
+
+<script>
+// Simple confetti pieces on canvas
+const canvas = document.getElementById('confetti');
+const ctx = canvas.getContext('2d');
+let W = canvas.width = innerWidth;
+let H = canvas.height = innerHeight;
+window.addEventListener('resize', ()=>{ W = canvas.width = innerWidth; H = canvas.height = innerHeight; });
+
+function rand(a,b){ return Math.random()*(b-a)+a; }
+class C{
+  constructor(){ this.x=rand(0,W); this.y=rand(-H,0); this.w=rand(6,14); this.h=rand(8,22); this.vx=rand(-0.8,0.8); this.vy=rand(1.2,4); this.rot=rand(0,Math.PI*2); this.vr=rand(-0.07,0.07); this.c='hsl('+Math.floor(rand(0,360))+',70%,'+Math.floor(rand(45,65))+'%)'; }
+  update(){ this.x+=this.vx; this.y+=this.vy; this.rot+=this.vr; if(this.y>H+40){ this.y=rand(-200,-20); this.x=rand(0,W); } }
+  draw(){ ctx.save(); ctx.translate(this.x,this.y); ctx.rotate(this.rot); ctx.fillStyle=this.c; ctx.fillRect(-this.w/2,-this.h/2,this.w,this.h); ctx.restore(); }
+}
+let pieces=[]; for(let i=0;i<110;i++) pieces.push(new C());
+function loop(){ ctx.clearRect(0,0,W,H); for(let p of pieces){ p.update(); p.draw(); } requestAnimationFrame(loop); }
+loop();
+
+// WebAudio: gentle lofi-like loop (simple synth + vinyl noise + lowpass)
+const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null, masterGain=null, loopId = null;
+function createLofi(){
+  if(audioCtx) return;
+  audioCtx = new AudioContextClass();
+  masterGain = audioCtx.createGain(); masterGain.gain.value = 0.12; masterGain.connect(audioCtx.destination);
+
+  // gentle chord progression using triangle oscillators
+  const chords = [
+    [261.63, 329.63, 392.00], // C major
+    [246.94, 311.13, 369.99], // B minor-ish
+    [220.00, 277.18, 329.63], // A minor-ish
+    [196.00, 246.94, 293.66]  // G major-ish
+  ];
+
+  // vinyl-like noise
+  const bufferSize = 2*audioCtx.sampleRate;
+  const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = noiseBuffer.getChannelData(0);
+  for(let i=0;i<bufferSize;i++){ data[i] = (Math.random()*2-1)*0.025; }
+  const noise = audioCtx.createBufferSource(); noise.buffer = noiseBuffer; noise.loop = true;
+  const noiseFilter = audioCtx.createBiquadFilter(); noiseFilter.type='lowpass'; noiseFilter.frequency.value = 1200;
+  const noiseGain = audioCtx.createGain(); noiseGain.gain.value = 0.15;
+  noise.connect(noiseFilter); noiseFilter.connect(noiseGain); noiseGain.connect(masterGain);
+
+  noise.start();
+
+  let chordIndex = 0;
+  function playChord(time){
+    const freqs = chords[chordIndex % chords.length];
+    for(let i=0;i<freqs.length;i++){
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = 'triangle'; o.frequency.value = freqs[i];
+      g.gain.value = 0;
+      const lp = audioCtx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value = 1200;
+      o.connect(lp); lp.connect(g); g.connect(masterGain);
+      o.start(time); g.gain.linearRampToValueAtTime(0.16/(i+1), time+0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, time+3.2);
+      o.stop(time+3.3);
+    }
+    chordIndex++;
+  }
+
+  // gentle percussive click using noise envelope
+  function click(time){
+    const c = audioCtx.createBufferSource();
+    c.buffer = noiseBuffer; const cg = audioCtx.createGain(); cg.gain.value = 0;
+    const cb = audioCtx.createBiquadFilter(); cb.type='bandpass'; cb.frequency.value=1500;
+    c.connect(cb); cb.connect(cg); cg.connect(masterGain);
+    c.start(time); cg.gain.setValueAtTime(0.0001, time);
+    cg.gain.linearRampToValueAtTime(0.08, time+0.002);
+    cg.gain.exponentialRampToValueAtTime(0.0001, time+0.2);
+    c.stop(time+0.25);
+  }
+
+  // schedule loop
+  const startTime = audioCtx.currentTime + 0.1;
+  let t = startTime;
+  const bar = 3.4; // seconds per chord
+  for(let i=0;i<8;i++){ playChord(t); t += bar; click(t-0.6); }
+  // then schedule recurring interval
+  loopId = setInterval(()=>{
+    let now = audioCtx.currentTime + 0.05;
+    for(let i=0;i<4;i++){ playChord(now + i*bar); }
+  }, 4 * bar * 1000);
+}
+
+// controls
+document.getElementById('play').addEventListener('click', ()=>{
+  if(!audioCtx) createLofi();
+  if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+});
+document.getElementById('stop').addEventListener('click', ()=>{
+  if(audioCtx){
+    try{ audioCtx.close(); }catch(e){};
+    audioCtx = null;
+    if(loopId) clearInterval(loopId);
+    loopId = null;
+  }
+});
+
+</script>
+</body>
+</html>
